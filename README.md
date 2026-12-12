@@ -21,7 +21,9 @@ required to unseal against a Nitrokey HSM — nothing else:
    CI build log, because the OpenBao server configuration must pin it.
 
 The OpenBao binary itself is bit-for-bit the official release — this image
-only adds the HSM plumbing.
+only adds the HSM plumbing. Images are published for `linux/amd64` and
+`linux/arm64` under the same tag; Docker selects the matching platform
+automatically.
 
 ## Why it is necessary
 
@@ -77,11 +79,13 @@ container — e.g. mount the host's `/run/pcscd/pcscd.comm` socket.
 ## Builds and tags
 
 A [scheduled workflow](.github/workflows/build-image.yml) checks for new
-OpenBao releases every 12 hours and pushes
-`ghcr.io/d-o-it/openbao-hsm-nitrokey:<version>` (plus `latest`). Manual runs
-accept `force` (rebuild an existing version) and `tag_suffix` (publish under a
-distinct tag instead of overwriting a deployed one). The Go builder is pinned
-by digest so rebuilds reproduce an identical plugin binary.
+OpenBao releases every 12 hours and pushes multi-platform
+`ghcr.io/d-o-it/openbao-hsm-nitrokey:<version>` (plus `latest`) manifests for
+`linux/amd64` and `linux/arm64`. It only skips a version tag after confirming
+both platforms are present. Manual runs accept `force` (rebuild an existing
+version) and `tag_suffix` (publish under a distinct tag instead of overwriting
+a deployed one). The Go builder is pinned by digest so rebuilds reproduce the
+same plugin binary for each platform.
 
 ## Links
 

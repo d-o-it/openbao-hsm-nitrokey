@@ -39,14 +39,16 @@ jobs:
       - name: Check if version exists in GHCR
         id: check_ghcr
         run: |
-          # We check if the specific version tag already exists in your registry
-          IMAGE_URL="docker://ghcr.io/${{ github.repository }}:${{ steps.get_version.outputs.latest_version }}"
+          # Only skip when the existing tag already has both architectures.
+          IMAGE_URL="docker://ghcr.io/${{ github.repository }}:${{ steps.get_version.outputs.latest_version }}${{ inputs.tag_suffix }}"
           
-          if skopeo inspect "$IMAGE_URL" > /dev/null 2>&1 && [ "${{ inputs.force }}" != "true" ]; then
-            echo "Version ${{ steps.get_version.outputs.latest_version }} already exists in GHCR. Skipping build."
+          if skopeo inspect --raw "$IMAGE_URL" > /tmp/image-manifest.json 2>/dev/null \
+            && jq -e '[.manifests[]?.platform | select(.os == "linux" and (.architecture == "amd64" or .architecture == "arm64"))] | unique_by(.architecture) | length == 2' /tmp/image-manifest.json > /dev/null \
+            && [ "${{ inputs.force }}" != "true" ]; then
+            echo "Multi-platform image already exists in GHCR. Skipping build."
             echo "exists=true" >> $GITHUB_OUTPUT
           else
-            echo "New version detected! Proceeding to build."
+            echo "Image is missing or lacks a required platform. Proceeding to build."
             echo "exists=false" >> $GITHUB_OUTPUT
           fi
 
@@ -58,12 +60,21 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Set up QEMU
+        if: steps.check_ghcr.outputs.exists == 'false'
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Buildx
+        if: steps.check_ghcr.outputs.exists == 'false'
+        uses: docker/setup-buildx-action@v3
+
       - name: Build and push
         if: steps.check_ghcr.outputs.exists == 'false'
         uses: docker/build-push-action@v7
         with:
           context: .
           push: true
+          platforms: linux/amd64,linux/arm64
           build-args: |
             BAO_VERSION=${{ steps.get_version.outputs.latest_version }}
           tags: |
