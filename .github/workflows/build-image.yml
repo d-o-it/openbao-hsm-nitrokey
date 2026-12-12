@@ -1,6 +1,12 @@
 name: Scheduled Build
 
 on:
+  push:
+    branches:
+      - master
+    paths:
+      - Dockerfile
+      - .github/workflows/build-image.yml
   schedule:
     - cron: '0 */12 * * *'
   workflow_dispatch:
